@@ -1,0 +1,111 @@
+package com.meyadmate.app.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import com.meyadmate.app.R
+import com.meyadmate.app.data.ItemType
+import com.meyadmate.app.util.ItemStatus
+import com.meyadmate.app.util.daysLeft
+import com.meyadmate.app.util.statusOf
+
+@Composable
+private fun SummaryCard(value: Int, label: Int, modifier: Modifier, container: Color = Color.White, valueColor: Color = Color.Unspecified) {
+    Card(
+        modifier, shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = container),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(value.toString(), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = valueColor)
+            Text(stringResource(label), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun HomeScreen(vm: MeyadViewModel, onAdd: (String) -> Unit, onOpen: (Long) -> Unit) {
+    val items by vm.items.collectAsStateWithLifecycle()
+    // All counts are calculated from saved records, never hardcoded.
+    val soon = items.count { statusOf(it.targetDate) == ItemStatus.EXPIRING_SOON }
+    val expired = items.count { statusOf(it.targetDate) == ItemStatus.EXPIRED }
+    val activeWarranties = items.count { it.type == ItemType.WARRANTY && statusOf(it.targetDate) != ItemStatus.EXPIRED }
+    val upcoming = items.filter { daysLeft(it.targetDate) >= 0 }.take(5)
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            MeyadTopBar(
+                title = stringResource(R.string.app_name),
+                navigation = { LogoMark() },
+                actions = {
+                    IconButton(onClick = {
+                        scope.launch {
+                            val msg = if (upcoming.isEmpty()) {
+                                context.getString(R.string.no_notifications)
+                            } else {
+                                context.resources.getQuantityString(R.plurals.upcoming_notifications_count, upcoming.size, upcoming.size)
+                            }
+                            snackbarHostState.showSnackbar(msg)
+                        }
+                    }) {
+                        Icon(Icons.Outlined.Notifications, null)
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            Modifier.padding(padding), contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SummaryCard(items.size, R.string.summary_total, Modifier.weight(1f))
+                    SummaryCard(soon, R.string.summary_soon, Modifier.weight(1f), MaterialTheme.colorScheme.secondaryContainer)
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SummaryCard(expired, R.string.summary_expired, Modifier.weight(1f), valueColor = MaterialTheme.colorScheme.error)
+                    SummaryCard(activeWarranties, R.string.summary_active_warranties, Modifier.weight(1f), valueColor = Color(0xFF0B5F58))
+                }
+            }
+            item { Text(stringResource(R.string.upcoming_reminders), fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            if (upcoming.isEmpty()) {
+                item { Text(stringResource(R.string.empty_upcoming), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            } else {
+                items(upcoming, key = { it.id }) { ItemCard(it) { onOpen(it.id) } }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FilledTonalButton(onClick = { onAdd(ItemType.EXPIRY) }, modifier = Modifier.weight(1f).height(52.dp)) {
+                        Text("+ " + stringResource(R.string.add_expiry_item), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                    FilledTonalButton(onClick = { onAdd(ItemType.WARRANTY) }, modifier = Modifier.weight(1f).height(52.dp)) {
+                        Text("+ " + stringResource(R.string.add_warranty), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            // Phase 5: AdMob banner goes here (bottom of Home only).
+        }
+    }
+}
