@@ -25,7 +25,7 @@ fun SettingsScreen(vm: MeyadViewModel) {
     var notificationsOn by remember { mutableStateOf(vm.prefs.notificationsEnabled) }
     var defaultDays by remember { mutableStateOf(vm.prefs.defaultDays) }
     var isChangingLanguage by remember { mutableStateOf(false) }
-    val language = AppCompatDelegate.getApplicationLocales().toLanguageTags().take(2).ifEmpty { "bn" }
+    val language = AppCompatDelegate.getApplicationLocales().toLanguageTags().take(2).ifEmpty { vm.prefs.language }
     val allowed = NotificationHelper.canPost(context)
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" }
 
@@ -42,6 +42,7 @@ fun SettingsScreen(vm: MeyadViewModel) {
                             onClick = {
                                 if (language != "bn") {
                                     isChangingLanguage = true
+                                    vm.prefs.language = "bn"
                                     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("bn"))
                                 }
                             },
@@ -52,6 +53,7 @@ fun SettingsScreen(vm: MeyadViewModel) {
                             onClick = {
                                 if (language != "en") {
                                     isChangingLanguage = true
+                                    vm.prefs.language = "en"
                                     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en"))
                                 }
                             },

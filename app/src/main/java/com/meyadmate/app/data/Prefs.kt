@@ -14,6 +14,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("permission_asked", false)
         set(v) = sp.edit().putBoolean("permission_asked", v).apply()
 
+    var language: String
+        get() = sp.getString("language", "bn") ?: "bn"
+        set(v) = sp.edit().putString("language", v).apply()
+
     var defaultDays: Set<Int>
         get() = sp.getString("default_days", "30,7,3,1,0")!!
             .split(",").filter { it.isNotBlank() }.map { it.toInt() }.toSet()
