@@ -1,5 +1,10 @@
 package com.meyadmate.app.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
@@ -49,6 +55,41 @@ fun HomeScreen(vm: MeyadViewModel, onAdd: (String) -> Unit, onOpen: (Long) -> Un
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    var showRationale by remember { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        vm.prefs.permissionAsked = true
+    }
+    val needsPermission = Build.VERSION.SDK_INT >= 33 &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+        !vm.prefs.permissionAsked
+
+    LaunchedEffect(needsPermission) {
+        if (needsPermission) {
+            showRationale = true
+        }
+    }
+
+    if (showRationale) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(R.string.perm_title)) },
+            text = { Text(stringResource(R.string.perm_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRationale = false
+                    vm.prefs.permissionAsked = true
+                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }) { Text(stringResource(R.string.perm_allow)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showRationale = false
+                    vm.prefs.permissionAsked = true
+                }) { Text(stringResource(R.string.perm_skip)) }
+            },
+        )
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
