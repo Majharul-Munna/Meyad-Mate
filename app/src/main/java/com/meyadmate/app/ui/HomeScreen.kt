@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -57,6 +58,7 @@ fun HomeScreen(vm: MeyadViewModel, onAdd: (String) -> Unit, onOpen: (Long) -> Un
     val context = LocalContext.current
 
     var showRationale by remember { mutableStateOf(false) }
+    var showNotificationDialog by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         vm.prefs.permissionAsked = true
     }
@@ -91,6 +93,41 @@ fun HomeScreen(vm: MeyadViewModel, onAdd: (String) -> Unit, onOpen: (Long) -> Un
         )
     }
 
+    if (showNotificationDialog) {
+        AlertDialog(
+            onDismissRequest = { showNotificationDialog = false },
+            title = { Text(stringResource(R.string.upcoming_reminders)) },
+            text = {
+                if (upcoming.isEmpty()) {
+                    Text(stringResource(R.string.no_notifications))
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        upcoming.forEach { item ->
+                            Surface(
+                                onClick = {
+                                    showNotificationDialog = false
+                                    onOpen(item.id)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                            ) {
+                                Column(Modifier.padding(10.dp).fillMaxWidth()) {
+                                    Text(item.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("${formatDate(item.targetDate)} · ${daysText(item.targetDate)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showNotificationDialog = false }) {
+                    Text(stringResource(R.string.ok))
+                }
+            },
+        )
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -98,17 +135,15 @@ fun HomeScreen(vm: MeyadViewModel, onAdd: (String) -> Unit, onOpen: (Long) -> Un
                 title = stringResource(R.string.app_name),
                 navigation = { LogoMark() },
                 actions = {
-                    IconButton(onClick = {
-                        scope.launch {
-                            val msg = if (upcoming.isEmpty()) {
-                                context.getString(R.string.no_notifications)
-                            } else {
-                                context.resources.getQuantityString(R.plurals.upcoming_notifications_count, upcoming.size, upcoming.size)
-                            }
-                            snackbarHostState.showSnackbar(msg)
+                    Box {
+                        IconButton(onClick = { showNotificationDialog = true }) {
+                            Icon(Icons.Outlined.Notifications, null)
                         }
-                    }) {
-                        Icon(Icons.Outlined.Notifications, null)
+                        if (upcoming.isNotEmpty()) {
+                            Badge(
+                                modifier = Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = 6.dp),
+                            )
+                        }
                     }
                 },
             )
